@@ -1,0 +1,6 @@
+node_modules/
+dist/
+posts/
+.folio-config.json
+.DS_Store
+*.log

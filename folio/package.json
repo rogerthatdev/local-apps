@@ -1,0 +1,44 @@
+{
+  "name": "folio-markdown-editor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Folio — Local focus-mode Markdown writing studio for macOS blog workflows",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false --exclude 'src/**' --exclude 'posts/**' --exclude 'dist/**' server/index.ts",
+    "build": "vite build && tsc --noEmit",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-markdown": "^6.3.2",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/language-data": "^6.5.1",
+    "@codemirror/search": "^6.5.10",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.36.5",
+    "@lezer/highlight": "^1.2.1",
+    "@lezer/markdown": "^1.4.3",
+    "dompurify": "^3.2.4",
+    "express": "^5.1.0",
+    "highlight.js": "^11.11.1",
+    "js-yaml": "^4.1.0",
+    "lucide-react": "^0.479.0",
+    "marked": "^15.0.7",
+    "marked-highlight": "^2.2.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2"
+  }
+}
