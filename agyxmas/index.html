@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Christmas Tree Simulator</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- Floating Top Hint / Placement Banner -->
+    <div id="placement-banner" class="placement-banner hidden">
+      <span class="pulse-dot"></span>
+      <span id="placement-banner-text">Click any branch on the tree to hang ornament</span>
+      <button id="exit-placement-btn" class="banner-close-btn" title="Exit placement mode">Done</button>
+    </div>
+
+    <!-- Floating Quick Camera & Status Controls (Bottom Left) -->
+    <div class="camera-hud">
+      <div class="hud-group">
+        <button id="cam-zoom-in" class="hud-btn" title="Slowly Zoom In">+</button>
+        <input id="cam-zoom-slider" type="range" min="0" max="100" value="48" class="zoom-slider" title="Zoom Distance" />
+        <button id="cam-zoom-out" class="hud-btn" title="Slowly Zoom Out">&minus;</button>
+      </div>
+      <div class="hud-divider"></div>
+      <button id="toggle-autorotate" class="hud-pill active" title="Toggle Slow Turntable Rotation">
+        <span class="icon-spin">&#8635;</span> Slow Rotate
+      </button>
+      <div class="hud-presets">
+        <button class="preset-btn active" data-preset="full">Full</button>
+        <button class="preset-btn" data-preset="closeup">Branches</button>
+        <button class="preset-btn" data-preset="topper">Topper</button>
+        <button class="preset-btn" data-preset="base">Base &amp; Gifts</button>
+      </div>
+    </div>
+
+    <!-- Mobile / Collapse Drawer Toggle -->
+    <button id="drawer-toggle" class="drawer-toggle" aria-label="Toggle Decorator Controls">
+      <span id="drawer-toggle-icon">&#10052;</span>
+      <span id="drawer-toggle-label">Decorate</span>
+    </button>
+
+    <!-- Main Frosted Glass Decorator Studio Panel -->
+    <aside id="control-drawer" class="control-drawer">
+      <header class="drawer-header">
+        <div>
+          <h1 class="drawer-title">Nordmann Fir Studio</h1>
+          <p class="drawer-subtitle">Drag to rotate &middot; Scroll to slowly zoom</p>
+        </div>
+        <span id="ornament-counter" class="badge">0 Ornaments</span>
+      </header>
+
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="lights" role="tab">Lights</button>
+        <button class="tab-btn" data-tab="ornaments" role="tab">Ornaments</button>
+        <button class="tab-btn" data-tab="topper" role="tab">Topper</button>
+        <button class="tab-btn" data-tab="base" role="tab">Skirt &amp; Gifts</button>
+      </nav>
+
+      <div id="tab-content" class="tab-content"></div>
+    </aside>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
