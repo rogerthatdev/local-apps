@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="washi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SquiggleMap — Zen Mindmapping</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 10.5C5.4 6.8 9.2 5.6 16 5.8C22.8 6 26.8 6.9 27 11C27.2 15.1 26.9 21.3 26.4 24.2C25.8 27.1 21.1 26.8 15.8 26.9C10.5 27 5.3 26.6 5.1 23.1C4.9 19.6 4.6 14.2 5 10.5Z' fill='%23FBF9F5' stroke='%233D3A35' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Underlying Infinite Canvas -->
+  <main id="viewport" aria-label="Mindmap canvas">
+    <div id="canvas-backdrop"></div>
+
+    <div id="world">
+      <!-- Branch Connections Layer (on the canvas plane) -->
+      <svg id="edges-layer" aria-hidden="true">
+        <g id="edges-group"></g>
+        <path id="draft-edge" class="draft-edge" d="" />
+      </svg>
+
+      <!-- Floating Squiggle Nodes Layer (elevated above canvas) -->
+      <div id="nodes-layer"></div>
+    </div>
+  </main>
+
+  <!-- Minimalist Top-Left Map Switcher & Title -->
+  <header class="hud hud-top-left">
+    <div class="pill map-bar">
+      <button id="maps-menu-btn" class="icon-btn" title="Your browser maps" aria-label="Open saved maps menu" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <path d="M2.5 4.5C5 4.2 11 4.7 13.5 4.4" />
+          <path d="M2.5 8C6 8.3 10.5 7.8 13.5 8.1" />
+          <path d="M2.5 11.5C5.5 11.3 10.8 11.7 13.5 11.4" />
+        </svg>
+      </button>
+      <input
+        id="map-title-input"
+        type="text"
+        class="map-title-input"
+        value="Untitled Mind"
+        aria-label="Map title"
+        spellcheck="false"
+      />
+      <span id="save-indicator" class="save-indicator" aria-live="polite">saved</span>
+    </div>
+
+    <!-- Saved Maps Popover -->
+    <div id="maps-popover" class="popover hidden" role="dialog" aria-label="Saved maps in browser">
+      <div class="popover-header">
+        <span class="popover-label">Stored in browser</span>
+        <button id="new-map-btn" class="text-btn">+ New map</button>
+      </div>
+      <ul id="maps-list" class="maps-list"></ul>
+      <div class="popover-footer">
+        <label class="text-btn import-label" title="Import a .canvas file">
+          Import .canvas
+          <input id="import-file-input" type="file" accept=".canvas,application/json" hidden />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Minimalist Top-Right Actions -->
+  <aside class="hud hud-top-right">
+    <div class="pill actions-bar">
+      <button id="undo-btn" class="icon-btn" title="Undo (⌘Z)" aria-label="Undo" disabled>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 4L2.8 7.2L6 10.4" />
+          <path d="M3.2 7.2H9.5C11.8 7.2 13.3 8.7 13.3 10.8C13.3 12 12.7 12.8 12 13.2" />
+        </svg>
+      </button>
+      <button id="redo-btn" class="icon-btn" title="Redo (⇧⌘Z)" aria-label="Redo" disabled>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 4L13.2 7.2L10 10.4" />
+          <path d="M12.8 7.2H6.5C4.2 7.2 2.7 8.7 2.7 10.8C2.7 12 3.3 12.8 4 13.2" />
+        </svg>
+      </button>
+      <span class="divider"></span>
+      <button id="theme-btn" class="icon-btn" title="Toggle Washi / Sumi theme" aria-label="Toggle theme">
+        <svg id="theme-icon-sun" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <circle cx="8" cy="8" r="3.1" />
+          <path d="M8 2V3.2M8 12.8V14M2 8H3.2M12.8 8H14M3.8 3.8L4.7 4.7M11.3 11.3L12.2 12.2M12.2 3.8L11.3 4.7M4.7 11.3L3.8 12.2" />
+        </svg>
+      </button>
+      <button id="export-menu-btn" class="export-btn" title="Export mindmap" aria-expanded="false">
+        <span>Export</span>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 4.5L6 7.5L9 4.5" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Export Format Popover -->
+    <div id="export-popover" class="popover popover-right hidden" role="menu" aria-label="Export options">
+      <button class="export-option" data-export="canvas" role="menuitem">
+        <div class="export-option-top">
+          <span class="export-option-name">JSON Canvas</span>
+          <span class="export-badge">.canvas · ideal</span>
+        </div>
+        <span class="export-option-desc">Open spatial format (Obsidian &amp; SquiggleMap lossless round-trip)</span>
+      </button>
+      <button class="export-option" data-export="svg" role="menuitem">
+        <div class="export-option-top">
+          <span class="export-option-name">Squiggle Vector</span>
+          <span class="export-badge">.svg</span>
+        </div>
+        <span class="export-option-desc">Crisp vector artwork with floating cards &amp; organic strokes</span>
+      </button>
+      <button class="export-option" data-export="md" role="menuitem">
+        <div class="export-option-top">
+          <span class="export-option-name">Markdown Outline</span>
+          <span class="export-badge">.md</span>
+        </div>
+        <span class="export-option-desc">Clean hierarchical bullet outline of your thoughts</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Subtle Floating Node Context Bar (shown when a node is selected) -->
+  <div id="node-toolbar" class="hud node-toolbar hidden" role="toolbar" aria-label="Selected thought controls">
+    <div class="pill toolbar-pill">
+      <div class="swatch-group" role="group" aria-label="Card tint">
+        <button class="swatch" data-color="paper" title="Washi Paper" aria-label="Washi Paper"></button>
+        <button class="swatch" data-color="sage" title="Sage Leaf" aria-label="Sage Leaf"></button>
+        <button class="swatch" data-color="clay" title="Warm Clay" aria-label="Warm Clay"></button>
+        <button class="swatch" data-color="mist" title="River Mist" aria-label="River Mist"></button>
+        <button class="swatch" data-color="ochre" title="Sunlit Ochre" aria-label="Sunlit Ochre"></button>
+        <button class="swatch" data-color="plum" title="Evening Plum" aria-label="Evening Plum"></button>
+      </div>
+      <span class="divider"></span>
+      <button id="add-child-btn" class="text-btn" title="Branch child thought (Tab)">+ Branch</button>
+      <button id="delete-node-btn" class="icon-btn danger-hover" title="Remove thought (Delete)" aria-label="Remove thought">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <path d="M4.2 4.2L11.8 11.8M11.8 4.2L4.2 11.8" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Minimalist Bottom Controls & Quiet Whisper Hints -->
+  <footer class="hud hud-bottom">
+    <div class="whisper-hints" id="whisper-hints">
+      <span><kbd>Double-click</kbd> new thought</span>
+      <span class="dot">·</span>
+      <span><kbd>Tab</kbd> branch</span>
+      <span class="dot">·</span>
+      <span><kbd>Enter</kbd> sibling</span>
+      <span class="dot">·</span>
+      <span><kbd>Drag halo</kbd> connect</span>
+    </div>
+
+    <div class="pill zoom-bar">
+      <button id="zoom-out-btn" class="icon-btn" title="Zoom out" aria-label="Zoom out">−</button>
+      <button id="zoom-reset-btn" class="zoom-readout" title="Center &amp; fit mindmap">100%</button>
+      <button id="zoom-in-btn" class="icon-btn" title="Zoom in" aria-label="Zoom in">+</button>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

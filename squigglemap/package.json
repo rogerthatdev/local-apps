@@ -1,0 +1,10 @@
+{
+  "name": "squigglemap",
+  "version": "1.0.0",
+  "description": "Minimalist zen mindmapping web app with floating squiggly thought cards, browser-only storage, and JSON Canvas (.canvas) export.",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 5173",
+    "dev": "python3 -m http.server 5173"
+  }
+}

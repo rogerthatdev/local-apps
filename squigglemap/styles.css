@@ -1,0 +1,878 @@
+/* ==========================================================================
+   SquiggleMap — Zen Mindmapping Aesthetics
+   Warm Washi paper & Sumi ink, subtle floating elevation, whisper-quiet UI
+   ========================================================================== */
+
+:root,
+[data-theme="washi"] {
+  --bg-canvas: #f4f0e8;
+  --bg-canvas-dot: rgba(92, 85, 73, 0.14);
+  --bg-canvas-vignette: radial-gradient(circle at 50% 45%, rgba(255, 252, 246, 0.45) 0%, rgba(229, 222, 209, 0.45) 100%);
+
+  --hud-bg: rgba(251, 249, 244, 0.84);
+  --hud-border: rgba(68, 62, 53, 0.11);
+  --hud-shadow: 0 8px 24px -6px rgba(45, 39, 30, 0.08), 0 2px 6px -1px rgba(45, 39, 30, 0.04);
+
+  --ink-primary: #2e2b26;
+  --ink-secondary: #6e685f;
+  --ink-muted: #9c9589;
+  --ink-accent: #5b6e58;
+
+  --edge-stroke: #857e73;
+  --edge-stroke-active: #4f5d4c;
+  --shadow-edge: rgba(45, 38, 28, 0.08);
+
+  /* Floating Card Shadow — creates clear physical separation above the canvas below */
+  --card-float-filter:
+    drop-shadow(0 12px 18px rgba(38, 32, 23, 0.085))
+    drop-shadow(0 4px 6px rgba(38, 32, 23, 0.055));
+  --card-float-hover-filter:
+    drop-shadow(0 18px 26px rgba(38, 32, 23, 0.115))
+    drop-shadow(0 6px 9px rgba(38, 32, 23, 0.065));
+  --card-float-drag-filter:
+    drop-shadow(0 26px 36px rgba(38, 32, 23, 0.16))
+    drop-shadow(0 10px 14px rgba(38, 32, 23, 0.08));
+
+  /* Natural Mineral Card Tints */
+  --tint-paper-fill: #fcfaf5;
+  --tint-paper-stroke: #565047;
+  --tint-sage-fill: #eff3ec;
+  --tint-sage-stroke: #4c6149;
+  --tint-clay-fill: #f8eee9;
+  --tint-clay-stroke: #845547;
+  --tint-mist-fill: #edf2f5;
+  --tint-mist-stroke: #4c6270;
+  --tint-ochre-fill: #f8f2e4;
+  --tint-ochre-stroke: #7c673b;
+  --tint-plum-fill: #f3eef3;
+  --tint-plum-stroke: #6b526b;
+
+  --selection-ring: #5b6e58;
+  --danger: #a84a3c;
+}
+
+[data-theme="sumi"] {
+  --bg-canvas: #171715;
+  --bg-canvas-dot: rgba(215, 207, 193, 0.1);
+  --bg-canvas-vignette: radial-gradient(circle at 50% 45%, rgba(36, 35, 31, 0.35) 0%, rgba(14, 14, 12, 0.65) 100%);
+
+  --hud-bg: rgba(31, 30, 27, 0.86);
+  --hud-border: rgba(235, 228, 214, 0.1);
+  --hud-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28);
+
+  --ink-primary: #eae5dc;
+  --ink-secondary: #a39d92;
+  --ink-muted: #6f6a61;
+  --ink-accent: #8fa88b;
+
+  --edge-stroke: #6e695f;
+  --edge-stroke-active: #9cb398;
+  --shadow-edge: rgba(0, 0, 0, 0.36);
+
+  --card-float-filter:
+    drop-shadow(0 14px 22px rgba(0, 0, 0, 0.48))
+    drop-shadow(0 4px 8px rgba(0, 0, 0, 0.32));
+  --card-float-hover-filter:
+    drop-shadow(0 20px 30px rgba(0, 0, 0, 0.58))
+    drop-shadow(0 8px 12px rgba(0, 0, 0, 0.38));
+  --card-float-drag-filter:
+    drop-shadow(0 28px 42px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 12px 18px rgba(0, 0, 0, 0.44));
+
+  --tint-paper-fill: #23221f;
+  --tint-paper-stroke: #9d9689;
+  --tint-sage-fill: #202720;
+  --tint-sage-stroke: #85a080;
+  --tint-clay-fill: #2a211e;
+  --tint-clay-stroke: #b58273;
+  --tint-mist-fill: #1e2529;
+  --tint-mist-stroke: #7e9aad;
+  --tint-ochre-fill: #29251c;
+  --tint-ochre-stroke: #b39b66;
+  --tint-plum-fill: #262027;
+  --tint-plum-stroke: #a185a3;
+
+  --selection-ring: #98b394;
+  --danger: #d47163;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Charter, Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Infinite Canvas Plane Below
+   ========================================================================== */
+
+#viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+#viewport.panning {
+  cursor: grabbing;
+}
+
+#canvas-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--bg-canvas);
+  background-image:
+    var(--bg-canvas-vignette),
+    radial-gradient(var(--bg-canvas-dot) 1.15px, transparent 1.15px);
+  background-size: 100% 100%, 28px 28px;
+  background-position: 0 0, 0 0;
+  transition: background-color 0.35s ease;
+}
+
+#world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#edges-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.edge-group {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16px;
+}
+
+.edge-path {
+  fill: none;
+  stroke: var(--edge-stroke);
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 3px 3px var(--shadow-edge));
+  opacity: 0.78;
+  transition: stroke 0.25s ease, opacity 0.25s ease, stroke-width 0.2s ease;
+}
+
+.edge-group:hover .edge-path,
+.edge-group.selected .edge-path {
+  stroke: var(--edge-stroke-active);
+  opacity: 1;
+  stroke-width: 2.3px;
+}
+
+.draft-edge {
+  fill: none;
+  stroke: var(--ink-accent);
+  stroke-width: 1.8px;
+  stroke-dasharray: 5 5;
+  stroke-linecap: round;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Floating Squiggly Thought Nodes
+   ========================================================================== */
+
+#nodes-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.squiggle-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 124px;
+  max-width: 340px;
+  padding: 15px 22px;
+  transform-origin: center center;
+  cursor: grab;
+  /* Gentle levitation transition for elevation filter */
+  filter: var(--card-float-filter);
+  transition: filter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.squiggle-node.is-root {
+  min-width: 154px;
+  padding: 18px 26px;
+}
+
+.squiggle-node:hover {
+  filter: var(--card-float-hover-filter);
+  z-index: 10;
+}
+
+.squiggle-node.selected {
+  filter: var(--card-float-hover-filter);
+  z-index: 20;
+}
+
+.squiggle-node.dragging {
+  cursor: grabbing;
+  filter: var(--card-float-drag-filter);
+  z-index: 40;
+  transition: none;
+}
+
+/* Subtle ambient float breath on idle selected node */
+@keyframes gentle-hover {
+  0%, 100% {
+    margin-top: 0px;
+  }
+  50% {
+    margin-top: -2.5px;
+  }
+}
+
+.squiggle-node.selected:not(.dragging):not(.editing) {
+  animation: gentle-hover 4.6s ease-in-out infinite;
+}
+
+/* Hand-drawn squiggly SVG card background */
+.node-svg {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.node-shape-fill {
+  fill: var(--node-fill, var(--tint-paper-fill));
+  stroke: var(--node-stroke, var(--tint-paper-stroke));
+  stroke-width: 1.55px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: fill 0.25s ease, stroke 0.25s ease, stroke-width 0.2s ease;
+}
+
+/* Faint secondary hand-sketched whisper contour */
+.node-shape-whisper {
+  fill: none;
+  stroke: var(--node-stroke, var(--tint-paper-stroke));
+  stroke-width: 0.85px;
+  stroke-linecap: round;
+  opacity: 0.24;
+  transition: opacity 0.25s ease, stroke 0.25s ease;
+}
+
+.squiggle-node.is-root .node-shape-fill {
+  stroke-width: 1.95px;
+}
+
+.squiggle-node.selected .node-shape-fill {
+  stroke: var(--selection-ring);
+  stroke-width: 2.15px;
+}
+
+.squiggle-node.selected .node-shape-whisper {
+  stroke: var(--selection-ring);
+  opacity: 0.48;
+}
+
+.squiggle-node.drop-target .node-shape-fill {
+  stroke: var(--ink-accent);
+  stroke-width: 2.4px;
+}
+
+/* Color Tints */
+.squiggle-node[data-color="paper"] {
+  --node-fill: var(--tint-paper-fill);
+  --node-stroke: var(--tint-paper-stroke);
+}
+.squiggle-node[data-color="sage"] {
+  --node-fill: var(--tint-sage-fill);
+  --node-stroke: var(--tint-sage-stroke);
+}
+.squiggle-node[data-color="clay"] {
+  --node-fill: var(--tint-clay-fill);
+  --node-stroke: var(--tint-clay-stroke);
+}
+.squiggle-node[data-color="mist"] {
+  --node-fill: var(--tint-mist-fill);
+  --node-stroke: var(--tint-mist-stroke);
+}
+.squiggle-node[data-color="ochre"] {
+  --node-fill: var(--tint-ochre-fill);
+  --node-stroke: var(--tint-ochre-stroke);
+}
+.squiggle-node[data-color="plum"] {
+  --node-fill: var(--tint-plum-fill);
+  --node-stroke: var(--tint-plum-stroke);
+}
+
+/* Editable Thought Text */
+.node-content {
+  position: relative;
+  z-index: 2;
+  min-width: 80px;
+  min-height: 1.45em;
+  outline: none;
+  color: var(--ink-primary);
+  font-size: 15.5px;
+  line-height: 1.48;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: inherit;
+  user-select: none;
+}
+
+.squiggle-node.is-root .node-content {
+  font-size: 17.5px;
+  font-weight: 500;
+}
+
+.squiggle-node.editing {
+  cursor: text;
+}
+
+.squiggle-node.editing .node-content {
+  cursor: text;
+  user-select: text;
+}
+
+.node-content:empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-muted);
+  font-style: italic;
+  pointer-events: none;
+}
+
+/* Subtle Connection Halo Handle (drag to connect or click to branch) */
+.connect-halo {
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%) scale(0.85);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--hud-bg);
+  border: 1.4px solid var(--node-stroke, var(--tint-paper-stroke));
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  cursor: crosshair;
+  transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+  z-index: 5;
+}
+
+.squiggle-node:hover .connect-halo,
+.squiggle-node.selected .connect-halo {
+  opacity: 0.92;
+  pointer-events: auto;
+  transform: translateY(-50%) scale(1);
+}
+
+.connect-halo:hover {
+  transform: translateY(-50%) scale(1.16) !important;
+  border-color: var(--ink-accent);
+  color: var(--ink-primary);
+}
+
+/* ==========================================================================
+   Minimalist HUD Controls
+   ========================================================================== */
+
+.hud {
+  position: fixed;
+  z-index: 100;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+}
+
+.hud-top-left {
+  top: 18px;
+  left: 18px;
+}
+
+.hud-top-right {
+  top: 18px;
+  right: 18px;
+}
+
+.hud-bottom {
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.hud-bottom > * {
+  pointer-events: auto;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--hud-border);
+  border-radius: 999px;
+  box-shadow: var(--hud-shadow);
+}
+
+.map-bar {
+  padding-right: 13px;
+}
+
+.map-title-input {
+  border: none;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: 14.5px;
+  width: 155px;
+  padding: 3px 4px;
+  border-radius: 5px;
+  outline: none;
+  transition: background-color 0.18s ease;
+}
+
+.map-title-input:hover,
+.map-title-input:focus {
+  background: rgba(128, 120, 105, 0.09);
+}
+
+.save-indicator {
+  font-size: 11px;
+  color: var(--ink-muted);
+  letter-spacing: 0.03em;
+  opacity: 0.75;
+  transition: opacity 0.35s ease;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 15px;
+  transition: background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: rgba(128, 120, 105, 0.12);
+  color: var(--ink-primary);
+}
+
+.icon-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.icon-btn.danger-hover:hover {
+  color: var(--danger);
+  background: rgba(168, 74, 60, 0.11);
+}
+
+.text-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.text-btn:hover {
+  background: rgba(128, 120, 105, 0.12);
+  color: var(--ink-primary);
+}
+
+.export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: rgba(128, 120, 105, 0.11);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.export-btn:hover {
+  background: rgba(128, 120, 105, 0.2);
+}
+
+.divider {
+  width: 1px;
+  height: 15px;
+  background: var(--hud-border);
+  margin: 0 2px;
+}
+
+/* Popovers */
+.popover {
+  margin-top: 8px;
+  width: 268px;
+  padding: 10px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--hud-border);
+  border-radius: 16px;
+  box-shadow: var(--hud-shadow);
+  animation: pop-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.popover-right {
+  margin-left: auto;
+  width: 284px;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hidden {
+  display: none !important;
+}
+
+.popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 8px;
+  border-bottom: 1px solid var(--hud-border);
+}
+
+.popover-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+}
+
+.maps-list {
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.map-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.map-item:hover {
+  background: rgba(128, 120, 105, 0.1);
+}
+
+.map-item.active {
+  background: rgba(91, 110, 88, 0.13);
+}
+
+.map-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.map-item-title {
+  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: 13.5px;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-item-meta {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.map-delete-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.map-item:hover .map-delete-btn {
+  opacity: 1;
+}
+
+.map-delete-btn:hover {
+  color: var(--danger);
+  background: rgba(168, 74, 60, 0.12);
+}
+
+.popover-footer {
+  padding-top: 6px;
+  border-top: 1px solid var(--hud-border);
+  display: flex;
+  justify-content: flex-start;
+}
+
+.import-label {
+  display: inline-block;
+}
+
+/* Export Menu Options */
+.export-option {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color 0.15s ease;
+}
+
+.export-option:hover {
+  background: rgba(128, 120, 105, 0.11);
+}
+
+.export-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.export-option-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.export-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(91, 110, 88, 0.14);
+  color: var(--ink-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.export-option-desc {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+/* Node Floating Context Toolbar */
+.node-toolbar {
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: toolbar-fade 0.18s ease;
+}
+
+@keyframes toolbar-fade {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.swatch-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 3px;
+}
+
+.swatch {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(80, 72, 60, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.swatch:hover {
+  transform: scale(1.16);
+}
+
+.swatch.active {
+  box-shadow: 0 0 0 2px var(--hud-bg), 0 0 0 3.5px var(--ink-primary);
+}
+
+.swatch[data-color="paper"] { background: var(--tint-paper-fill); border-color: var(--tint-paper-stroke); }
+.swatch[data-color="sage"]  { background: var(--tint-sage-fill);  border-color: var(--tint-sage-stroke); }
+.swatch[data-color="clay"]  { background: var(--tint-clay-fill);  border-color: var(--tint-clay-stroke); }
+.swatch[data-color="mist"]  { background: var(--tint-mist-fill);  border-color: var(--tint-mist-stroke); }
+.swatch[data-color="ochre"] { background: var(--tint-ochre-fill); border-color: var(--tint-ochre-stroke); }
+.swatch[data-color="plum"]  { background: var(--tint-plum-fill);  border-color: var(--tint-plum-stroke); }
+
+/* Bottom Whisper Hints & Zoom Bar */
+.whisper-hints {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  background: var(--hud-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--hud-border);
+  padding: 6px 13px;
+  border-radius: 999px;
+  opacity: 0.86;
+  transition: opacity 0.25s ease;
+}
+
+.whisper-hints kbd {
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 11px;
+  color: var(--ink-secondary);
+  background: rgba(128, 120, 105, 0.11);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.zoom-bar {
+  gap: 2px;
+  padding: 4px 6px;
+}
+
+.zoom-readout {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-width: 48px;
+}
+
+.zoom-readout:hover {
+  background: rgba(128, 120, 105, 0.12);
+  color: var(--ink-primary);
+}
+
+/* Toast Notification */
+.zen-toast {
+  position: fixed;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-shadow);
+  color: var(--ink-primary);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12.5px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  z-index: 200;
+  pointer-events: none;
+  animation: toast-in-out 2.4s ease forwards;
+}
+
+@keyframes toast-in-out {
+  0% { opacity: 0; transform: translateX(-50%) translateY(6px); }
+  14% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  84% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-4px); }
+}
+
+@media (max-width: 680px) {
+  .whisper-hints {
+    display: none;
+  }
+  .map-title-input {
+    width: 110px;
+  }
+  .node-toolbar {
+    top: auto;
+    bottom: 66px;
+  }
+}
