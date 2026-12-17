@@ -78,6 +78,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type FontFamily = 'serif' | 'sans' | 'mono';
 export type FontSize = 'sm' | 'md' | 'lg';
 export type MeasureWidth = 'narrow' | 'medium' | 'wide';
+export type FocusGranularity = 'paragraph' | 'sentence';
 
 export interface EditorPreferences {
   theme: ThemeMode;
@@ -86,6 +87,8 @@ export interface EditorPreferences {
   measure: MeasureWidth;
   viewMode: ViewMode;
   focusMode: boolean;
+  focusDimming: boolean;
+  focusGranularity: FocusGranularity;
   typewriterMode: boolean;
   wordGoal: number;
 }

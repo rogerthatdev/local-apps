@@ -476,6 +476,7 @@ Every word you write here is saved directly to disk as a clean \`.md\` file with
 When you want zero visual noise, try these habits:
 
 - Press **⌘⇧F** to enter *Zen Focus Mode* — sidebars tuck away, and the subtle top and bottom bars dissolve while you type.
+- Press **⌘⇧E** to toggle *Focus Dimming*, keeping only your active paragraph (or sentence) illuminated.
 - Press **⌥⌘T** for *Typewriter Mode*, keeping the line you are writing comfortably anchored near the center of the screen.
 - Switch between **Write** (\`⌥⌘1\`), **Split** (\`⌥⌘2\`), and **Preview** (\`⌥⌘3\`) whenever you want to check typography and layout.
 

@@ -12,6 +12,7 @@ const SHORTCUT_GROUPS = [
       { keys: '⌘ ⇧ F', label: 'Toggle Zen Focus Mode' },
       { keys: '⌘ \\', label: 'Toggle Posts Sidebar' },
       { keys: '⌘ ;', label: 'Toggle Post Metadata Inspector' },
+      { keys: '⌘ ⇧ E', label: 'Toggle Focus Paragraph / Sentence Dimming' },
       { keys: '⌥ ⌘ T', label: 'Toggle Typewriter Scrolling' },
       { keys: '⌥ ⌘ 1 / 2 / 3', label: 'Switch Write / Split / Preview view' },
     ],

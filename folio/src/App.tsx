@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Columns2,
   Eye,
+  Focus,
   Keyboard,
   Maximize2,
   Minimize2,
@@ -63,6 +64,8 @@ const DEFAULT_PREFS: EditorPreferences = {
   measure: 'medium',
   viewMode: 'write',
   focusMode: false,
+  focusDimming: false,
+  focusGranularity: 'paragraph',
   typewriterMode: false,
   wordGoal: 0,
 };
@@ -579,6 +582,22 @@ export function App() {
     });
   }, [sidebarOpen]);
 
+  const toggleFocusDimming = useCallback(() => {
+    const next = !prefs.focusDimming;
+    updatePrefs({ focusDimming: next });
+    showToast(
+      next
+        ? `Focus dimming on (${prefs.focusGranularity === 'sentence' ? 'Sentence' : 'Paragraph'})`
+        : 'Focus dimming off'
+    );
+  }, [prefs.focusDimming, prefs.focusGranularity, showToast, updatePrefs]);
+
+  const cycleFocusGranularity = useCallback(() => {
+    const next = prefs.focusGranularity === 'paragraph' ? 'sentence' : 'paragraph';
+    updatePrefs({ focusGranularity: next, focusDimming: true });
+    showToast(`Focus dimming: ${next === 'sentence' ? 'Sentence' : 'Paragraph'}`);
+  }, [prefs.focusGranularity, showToast, updatePrefs]);
+
   const toggleTypewriterMode = useCallback(() => {
     const next = !prefs.typewriterMode;
     updatePrefs({ typewriterMode: next });
@@ -690,6 +709,12 @@ export function App() {
         return;
       }
 
+      if (e.shiftKey && !e.altKey && e.code === 'KeyE') {
+        e.preventDefault();
+        toggleFocusDimming();
+        return;
+      }
+
       if (e.altKey && !e.shiftKey) {
         if (e.code === 'KeyN') {
           e.preventDefault();
@@ -730,6 +755,7 @@ export function App() {
     showQuickSwitcher,
     showShortcuts,
     showTypography,
+    toggleFocusDimming,
     toggleFocusMode,
     toggleTypewriterMode,
     updatePrefs,
@@ -753,8 +779,8 @@ export function App() {
       className={`folio-shell font-${prefs.fontFamily} size-${prefs.fontSize} measure-${prefs.measure} ${
         prefs.focusMode ? 'is-focus-mode' : ''
       } ${chromeFaded ? 'is-chrome-faded' : ''} ${
-        prefs.typewriterMode ? 'is-typewriter' : ''
-      }`}
+        prefs.focusDimming ? 'is-focus-dimming' : ''
+      } ${prefs.typewriterMode ? 'is-typewriter' : ''}`}
       onMouseMove={handleMouseMove}
     >
       {/* Left Posts Sidebar */}
@@ -952,7 +978,7 @@ export function App() {
                 }}
               >
                 <div className="paper-column">
-                  <div className="doc-header">
+                  <div className={`doc-header ${prefs.focusDimming ? 'is-subtle-dim' : ''}`}>
                     <textarea
                       ref={titleRef}
                       className="doc-title-input"
@@ -1026,6 +1052,8 @@ export function App() {
                     onTypingActivity={handleTypingActivity}
                     onUploadImage={handleUploadImage}
                     scrollContainerRef={editorScrollRef}
+                    focusDimming={prefs.focusDimming}
+                    focusGranularity={prefs.focusGranularity}
                     typewriterMode={prefs.typewriterMode}
                   />
                 </div>
@@ -1098,6 +1126,36 @@ export function App() {
           </div>
 
           <div className="status-right">
+            <div className={`status-toggle-group ${prefs.focusDimming ? 'is-active' : ''}`}>
+              <button
+                type="button"
+                className={`status-toggle ${prefs.focusDimming ? 'is-active' : ''}`}
+                aria-pressed={prefs.focusDimming}
+                onClick={() => {
+                  toggleFocusDimming();
+                  editorRef.current?.focus();
+                }}
+                title="Toggle Focus Dimming (⌘⇧E)"
+              >
+                {prefs.focusDimming && <span className="status-toggle-dot" aria-hidden="true" />}
+                <Focus size={13} />
+                <span>Focus Dim</span>
+              </button>
+              {prefs.focusDimming && (
+                <button
+                  type="button"
+                  className="status-granularity-chip"
+                  onClick={() => {
+                    cycleFocusGranularity();
+                    editorRef.current?.focus();
+                  }}
+                  title="Switch between Paragraph and Sentence dimming"
+                >
+                  {prefs.focusGranularity === 'sentence' ? 'Sentence' : 'Paragraph'}
+                </button>
+              )}
+            </div>
+
             <button
               type="button"
               className={`status-toggle ${prefs.typewriterMode ? 'is-active' : ''}`}

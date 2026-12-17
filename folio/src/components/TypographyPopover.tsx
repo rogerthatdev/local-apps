@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type {
   EditorPreferences,
+  FocusGranularity,
   FontFamily,
   FontSize,
   MeasureWidth,
@@ -132,6 +133,39 @@ export function TypographyPopover({
       </div>
 
       <div className="popover-divider" />
+
+      <div className="popover-group">
+        <div className="toggle-row">
+          <div>
+            <span className="toggle-title">Focus Dimming</span>
+            <span className="toggle-hint">Mute surrounding text (⌘⇧E)</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.focusDimming}
+            className={`switch-btn ${prefs.focusDimming ? 'is-on' : ''}`}
+            onClick={() => onUpdatePrefs({ focusDimming: !prefs.focusDimming })}
+          >
+            <span className="switch-thumb" />
+          </button>
+        </div>
+
+        {prefs.focusDimming && (
+          <div className="seg-control seg-control--compact">
+            {(['paragraph', 'sentence'] as FocusGranularity[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={`seg-btn ${prefs.focusGranularity === mode ? 'is-active' : ''}`}
+                onClick={() => onUpdatePrefs({ focusGranularity: mode })}
+              >
+                {mode === 'paragraph' ? 'Paragraph' : 'Sentence'}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="popover-group">
         <div className="toggle-row">

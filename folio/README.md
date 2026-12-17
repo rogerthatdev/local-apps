@@ -59,6 +59,7 @@ Article body in GitHub-Flavored Markdown...
 | `⌘ ⇧ F` | Toggle Zen Focus Mode (fades chrome while typing) |
 | `⌘ \` | Toggle Posts Sidebar |
 | `⌘ ;` | Toggle Post Metadata & Pipeline Inspector |
+| `⌘ ⇧ E` | Toggle Focus Paragraph / Sentence Dimming |
 | `⌥ ⌘ T` | Toggle Typewriter Scrolling |
 | `⌥ ⌘ 1 / 2 / 3` | Switch Write / Split / Preview view |
 | `⌥ ⌘ N` | New Markdown Post |

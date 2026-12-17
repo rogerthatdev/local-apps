@@ -8,9 +8,14 @@ import {
   Compartment,
   EditorSelection,
   EditorState,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
   type Extension,
 } from '@codemirror/state';
 import {
+  Decoration,
+  type DecorationSet,
   EditorView,
   keymap,
   placeholder,
@@ -26,6 +31,7 @@ import { languages } from '@codemirror/language-data';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { tags } from '@lezer/highlight';
+import type { FocusGranularity } from '../../shared/types';
 
 export interface FocusEditorHandle {
   focus: () => void;
@@ -41,6 +47,8 @@ interface FocusEditorProps {
   onTypingActivity?: () => void;
   onUploadImage?: (file: File) => Promise<{ alt: string; relativePath: string } | null>;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  focusDimming: boolean;
+  focusGranularity: FocusGranularity;
   typewriterMode: boolean;
 }
 
@@ -167,6 +175,8 @@ const editorialBaseTheme = EditorView.theme({
   },
   '.cm-line': {
     padding: '0',
+    position: 'relative',
+    transition: 'opacity 180ms ease',
   },
   '.cm-cursor, .cm-dropCursor': {
     borderLeftColor: 'var(--accent)',
@@ -182,6 +192,13 @@ const editorialBaseTheme = EditorView.theme({
   '.cm-placeholder': {
     color: 'var(--ink-placeholder)',
     fontStyle: 'italic',
+  },
+  '.cm-focus-dim-line': {
+    opacity: '0.22',
+  },
+  '.cm-focus-dim-mark': {
+    opacity: '0.22',
+    transition: 'opacity 180ms ease',
   },
   '.cm-panels': {
     backgroundColor: 'var(--surface-elevated)',
@@ -308,6 +325,229 @@ function toggleLinePrefix(view: EditorView, prefix: string): boolean {
   return true;
 }
 
+interface FocusDimConfig {
+  enabled: boolean;
+  granularity: FocusGranularity;
+}
+
+const setFocusDimConfig = StateEffect.define<FocusDimConfig>();
+
+const HEADING_RE = /^\s*#{1,6}\s/;
+const HR_RE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
+const LIST_ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const FENCE_RE = /^\s*(?:```|~~~)/;
+const ABBREV_RE = /\b(?:e\.g|i\.e|etc|vs|mr|mrs|ms|dr|prof|sr|jr|st)\.$/i;
+
+function isStandaloneBlockLine(text: string): boolean {
+  return HEADING_RE.test(text) || HR_RE.test(text) || FENCE_RE.test(text);
+}
+
+function findActiveBlockLines(
+  state: EditorState
+): [number, number] {
+  const doc = state.doc;
+  const sel = state.selection.main;
+  const startLineNum = doc.lineAt(sel.from).number;
+  const endLineNum = doc.lineAt(sel.to).number;
+
+  // If the user has an active text selection across lines, keep the whole selection un-dimmed.
+  if (!sel.empty) {
+    return [startLineNum, endLineNum];
+  }
+
+  const activeLine = doc.line(startLineNum);
+  const trimmed = activeLine.text.trim();
+  if (trimmed.length === 0 || isStandaloneBlockLine(activeLine.text)) {
+    return [startLineNum, startLineNum];
+  }
+
+  // For Markdown list items, focus just the active list item (plus indented continuation lines).
+  if (LIST_ITEM_RE.test(activeLine.text)) {
+    let blockEnd = startLineNum;
+    while (blockEnd < doc.lines) {
+      const nextText = doc.line(blockEnd + 1).text;
+      if (
+        nextText.trim().length === 0 ||
+        LIST_ITEM_RE.test(nextText) ||
+        isStandaloneBlockLine(nextText) ||
+        !/^\s{2,}\S/.test(nextText)
+      ) {
+        break;
+      }
+      blockEnd += 1;
+    }
+    return [startLineNum, blockEnd];
+  }
+
+  // Normal prose / blockquote paragraph: group contiguous non-empty prose lines.
+  let blockStart = startLineNum;
+  let blockEnd = startLineNum;
+
+  while (blockStart > 1) {
+    const prevText = doc.line(blockStart - 1).text;
+    if (
+      prevText.trim().length === 0 ||
+      isStandaloneBlockLine(prevText) ||
+      LIST_ITEM_RE.test(prevText)
+    ) {
+      break;
+    }
+    blockStart -= 1;
+  }
+
+  while (blockEnd < doc.lines) {
+    const nextText = doc.line(blockEnd + 1).text;
+    if (
+      nextText.trim().length === 0 ||
+      isStandaloneBlockLine(nextText) ||
+      LIST_ITEM_RE.test(nextText)
+    ) {
+      break;
+    }
+    blockEnd += 1;
+  }
+
+  return [blockStart, blockEnd];
+}
+
+function findSentenceBounds(paragraphText: string, offset: number): [number, number] {
+  const len = paragraphText.length;
+  const clamped = Math.max(0, Math.min(offset, len));
+  const boundaryRegex = /([.!?]+)["'”’)\]]*(\s+|$)/g;
+  const starts: number[] = [0];
+  let endedWithSentenceSpace = false;
+  let match: RegExpExecArray | null;
+
+  while ((match = boundaryRegex.exec(paragraphText)) !== null) {
+    const punct = match[1];
+    const trailingSpace = match[2];
+    // Skip ellipses like "..." and common abbreviations like "e.g." or "Dr."
+    if (punct.length > 1 && /^\.+$/.test(punct)) continue;
+    const prefix = paragraphText.slice(0, match.index + punct.length);
+    if (punct === '.' && ABBREV_RE.test(prefix)) continue;
+
+    const nextStart = match.index + match[0].length;
+    if (nextStart === len && trailingSpace.length > 0) {
+      endedWithSentenceSpace = true;
+    }
+    if (nextStart < len && nextStart > starts[starts.length - 1]) {
+      starts.push(nextStart);
+    }
+  }
+
+  // Cursor sitting at the very end right after ". " begins a fresh sentence
+  if (clamped === len && endedWithSentenceSpace) {
+    return [len, len];
+  }
+
+  starts.push(len);
+
+  for (let i = 0; i < starts.length - 1; i += 1) {
+    const start = starts[i];
+    const end = starts[i + 1];
+    const isLast = i + 1 === starts.length - 1;
+    if (clamped >= start && (isLast ? clamped <= end : clamped < end)) {
+      return [start, end];
+    }
+  }
+
+  return [0, len];
+}
+
+const dimLineDeco = Decoration.line({ class: 'cm-focus-dim-line' });
+const activeLineDeco = Decoration.line({ class: 'cm-focus-active-line' });
+const dimMarkDeco = Decoration.mark({ class: 'cm-focus-dim-mark' });
+
+function buildFocusDimDecorations(
+  state: EditorState,
+  config: FocusDimConfig
+): DecorationSet {
+  if (!config.enabled || state.doc.length === 0) {
+    return Decoration.none;
+  }
+
+  const doc = state.doc;
+  const sel = state.selection.main;
+  const [activeStartLine, activeEndLine] = findActiveBlockLines(state);
+
+  let sentAbsStart = 0;
+  let sentAbsEnd = 0;
+  const useSentenceMode = config.granularity === 'sentence' && sel.empty;
+
+  if (useSentenceMode) {
+    const paraFrom = doc.line(activeStartLine).from;
+    const paraTo = doc.line(activeEndLine).to;
+    if (paraTo > paraFrom) {
+      const paraText = doc.sliceString(paraFrom, paraTo);
+      const [relStart, relEnd] = findSentenceBounds(paraText, sel.head - paraFrom);
+      sentAbsStart = paraFrom + relStart;
+      sentAbsEnd = paraFrom + relEnd;
+    } else {
+      sentAbsStart = paraFrom;
+      sentAbsEnd = paraTo;
+    }
+  }
+
+  const builder = new RangeSetBuilder<Decoration>();
+
+  for (let lineNum = 1; lineNum <= doc.lines; lineNum += 1) {
+    const line = doc.line(lineNum);
+    if (lineNum < activeStartLine || lineNum > activeEndLine) {
+      builder.add(line.from, line.from, dimLineDeco);
+    } else {
+      builder.add(line.from, line.from, activeLineDeco);
+      if (useSentenceMode && line.to > line.from) {
+        if (line.from < sentAbsStart) {
+          const dimEnd = Math.min(line.to, sentAbsStart);
+          if (dimEnd > line.from) {
+            builder.add(line.from, dimEnd, dimMarkDeco);
+          }
+        }
+        if (line.to > sentAbsEnd) {
+          const dimStart = Math.max(line.from, sentAbsEnd);
+          if (line.to > dimStart) {
+            builder.add(dimStart, line.to, dimMarkDeco);
+          }
+        }
+      }
+    }
+  }
+
+  return builder.finish();
+}
+
+function createFocusDimExtension(initialConfig: FocusDimConfig): Extension {
+  const configField = StateField.define<FocusDimConfig>({
+    create() {
+      return initialConfig;
+    },
+    update(value, tr) {
+      for (const effect of tr.effects) {
+        if (effect.is(setFocusDimConfig)) {
+          return effect.value;
+        }
+      }
+      return value;
+    },
+  });
+
+  const decorationsField = StateField.define<DecorationSet>({
+    create(state) {
+      return buildFocusDimDecorations(state, state.field(configField));
+    },
+    update(decorations, tr) {
+      const configChanged = tr.effects.some((e) => e.is(setFocusDimConfig));
+      if (tr.docChanged || tr.selection || configChanged) {
+        return buildFocusDimDecorations(tr.state, tr.state.field(configField));
+      }
+      return decorations;
+    },
+    provide: (field) => EditorView.decorations.from(field),
+  });
+
+  return [configField, decorationsField];
+}
+
 function createTypewriterExtension(
   enabled: boolean,
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
@@ -352,6 +592,8 @@ export const FocusEditor = forwardRef<FocusEditorHandle, FocusEditorProps>(funct
     onTypingActivity,
     onUploadImage,
     scrollContainerRef,
+    focusDimming,
+    focusGranularity,
     typewriterMode,
   },
   ref
@@ -364,11 +606,16 @@ export const FocusEditor = forwardRef<FocusEditorHandle, FocusEditorProps>(funct
   const onTypingRef = useRef(onTypingActivity);
   const onUploadRef = useRef(onUploadImage);
   const valueRef = useRef(value);
+  const focusDimRef = useRef<FocusDimConfig>({
+    enabled: focusDimming,
+    granularity: focusGranularity,
+  });
 
   onChangeRef.current = onChange;
   onTypingRef.current = onTypingActivity;
   onUploadRef.current = onUploadImage;
   valueRef.current = value;
+  focusDimRef.current = { enabled: focusDimming, granularity: focusGranularity };
 
   const insertImageFiles = async (view: EditorView, files: File[]) => {
     const handler = onUploadRef.current;
@@ -500,6 +747,7 @@ export const FocusEditor = forwardRef<FocusEditorHandle, FocusEditorProps>(funct
         formattingKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
         mediaHandlers,
+        createFocusDimExtension(focusDimRef.current),
         typewriterCompartment.current.of(
           createTypewriterExtension(typewriterMode, scrollContainerRef)
         ),
@@ -544,6 +792,18 @@ export const FocusEditor = forwardRef<FocusEditorHandle, FocusEditorProps>(funct
       });
     }
   }, [value]);
+
+  // Sync Focus Dim configuration dynamically via StateEffect
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: setFocusDimConfig.of({
+        enabled: focusDimming,
+        granularity: focusGranularity,
+      }),
+    });
+  }, [focusDimming, focusGranularity]);
 
   // Reconfigure typewriter scrolling dynamically
   useEffect(() => {

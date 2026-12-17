@@ -948,6 +948,42 @@ body,
 /* Document Header inside Write Pane */
 .doc-header {
   margin-bottom: 28px;
+  transition: opacity 200ms ease;
+}
+
+.doc-header.is-subtle-dim {
+  opacity: 0.24;
+}
+
+.doc-header.is-subtle-dim:focus-within,
+.doc-header.is-subtle-dim:hover {
+  opacity: 1;
+}
+
+.folio-shell.is-focus-dimming .folio-cm-host {
+  transition: opacity 200ms ease;
+}
+
+.folio-shell.is-focus-dimming .doc-header:focus-within + .folio-cm-host {
+  opacity: 0.24;
+}
+
+.folio-shell.is-focus-dimming .cm-line.cm-focus-dim-line,
+.folio-shell.is-focus-dimming .cm-focus-dim-mark {
+  opacity: 0.22;
+}
+
+.folio-shell.is-focus-dimming .cm-line.cm-focus-active-line::before {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--toggle-active);
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .doc-title-input {
@@ -1372,6 +1408,24 @@ body,
   transition: width 220ms ease;
 }
 
+.status-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.status-toggle-group.is-active {
+  background: var(--toggle-active-soft);
+  border-color: var(--toggle-active-border);
+}
+
+.status-toggle-group.is-active .status-toggle.is-active {
+  background: transparent;
+  border-color: transparent;
+}
+
 .status-toggle {
   display: inline-flex;
   align-items: center;
@@ -1405,6 +1459,25 @@ body,
   border-radius: 50%;
   background: var(--toggle-active);
   flex-shrink: 0;
+}
+
+.status-granularity-chip {
+  border: none;
+  border-left: 1px solid var(--toggle-active-border);
+  background: transparent;
+  padding: 3px 7px;
+  color: var(--toggle-active);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  opacity: 0.9;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.status-granularity-chip:hover {
+  opacity: 1;
+  background: var(--toggle-active-soft);
 }
 
 /* Metadata Inspector */
